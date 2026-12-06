@@ -75,9 +75,22 @@ uci show system | head
 
 ---
 
+## 不会命令行？让 AI 带你装
+
+把本仓库的 **`AI-GUIDE.md`** 拖进 **DeepSeek Harness**（或任意能读文件的 AI 工具），然后说：
+
+> 按 AI-GUIDE.md 带我一步步装
+
+AI 会先确认机型、ROOT 状态、U 盘，然后一次只给一步命令，报错了帮你查；你授权的话它也可以直接代你执行。
+
+如果连 ROOT 都不会：搜「大肥鱼 小米 BE10000 ROOT」，走 Docker 逃逸路线。
+
+---
+
 ## 快速开始
 
-1. 把 `install.sh` 复制到 U 盘根目录（或任意位置）
+0. 从 **Releases** 页面下载 `wol_install.sh`（单文件安装包），同时可下载 `WOL-2.0.apk`
+1. 把 `wol_install.sh` 复制到 U 盘根目录（或任意位置）
 2. SSH 登录路由器
 3. 执行：
 
@@ -231,6 +244,7 @@ rm -rf /mnt/usb-xxxx/router_bots
 ```
 .
 ├── install.sh              # 生成好的单文件安装脚本（可直接用）
+├── AI-GUIDE.md             # 给 AI 助手的安装向导（小白专用）
 ├── build.sh                # 从 src/ 重新生成 install.sh
 ├── app/
 │   └── WOL-2.0.apk         # 通用版 Android App
