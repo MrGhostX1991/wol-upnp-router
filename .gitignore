@@ -1,0 +1,8 @@
+# 构建临时产物
+.build/
+*.tgz
+*.bak
+
+# 本地环境
+.DS_Store
+Thumbs.db

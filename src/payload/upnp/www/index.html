@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0B0E14">
+<link rel="icon" href="/icon.png">
+<title>UPnP 控制台</title>
+<style>
+  :root{
+    --bg:#0B0E14; --surface:#141A24; --surface2:#1B2230; --stroke:#242D3D;
+    --primary:#4C8DFF; --primary-dim:#2C4C86; --on-primary:#08101F;
+    --success:#30D158; --warning:#FFB020; --danger:#FF453A;
+    --text:#E8ECF4; --muted:#8B95A7;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text)}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+       max-width:720px;margin:0 auto;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+  button,input{font-family:inherit}
+  button{cursor:pointer;border:0;background:none;color:inherit}
+  button:active{opacity:.75}
+
+  .header{background:linear-gradient(180deg,#1A2942 0%,#101725 55%,var(--bg) 100%);
+          padding:calc(18px + env(safe-area-inset-top)) 20px 16px}
+  .head-row{display:flex;align-items:center;gap:6px}
+  .title-block{flex:1;min-width:0}
+  .title{font-size:25px;font-weight:700;margin:0}
+  .sub{font-size:12px;color:var(--muted);margin-top:4px}
+  .icon-btn{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+  .icon-btn:hover{background:rgba(255,255,255,.06)}
+  .icon-btn svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+  .stats{display:flex;gap:10px;margin-top:16px}
+  .stat{flex:1;background:var(--surface2);border:1px solid var(--stroke);border-radius:14px;padding:12px 14px}
+  .stat-label{font-size:11px;color:var(--muted);display:block}
+  .stat-num{font-size:20px;font-weight:700;margin-top:2px;display:block}
+  .stat-num.ok{color:var(--success)}
+  .stat-num.bad{color:var(--danger)}
+
+  .content{padding:14px}
+  .panel{background:var(--surface);border:1px solid var(--stroke);border-radius:18px;padding:16px;margin-bottom:12px}
+  .panel-head{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+  .panel-title{flex:1;font-size:12px;color:var(--muted);letter-spacing:.06em}
+  .btn{background:var(--primary);color:var(--on-primary);border-radius:99px;font-size:13px;font-weight:600;padding:9px 16px;white-space:nowrap}
+  .btn.ghost{background:transparent;border:1px solid var(--primary-dim);color:var(--primary)}
+  .btn.danger{background:transparent;border:1px solid #4a2528;color:var(--danger)}
+  .btn.small{padding:6px 12px;font-size:12px}
+  .btn.muted{background:transparent;border:1px solid var(--stroke);color:var(--muted)}
+
+  .map{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+  .map:last-child{border-bottom:0}
+  .map-info{flex:1;min-width:0}
+  .map-port{font-size:15px;font-weight:600}
+  .map-dest{font-size:12px;color:var(--muted);margin-top:2px;font-family:ui-monospace,monospace}
+  .proto{font-size:10px;color:var(--primary);border:1px solid var(--primary-dim);border-radius:6px;padding:1px 6px;margin-right:6px;vertical-align:2px}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+  .chip{display:inline-flex;align-items:center;gap:6px;background:var(--surface2);border:1px solid var(--stroke);
+        border-radius:99px;padding:6px 10px;font-size:12px;font-family:ui-monospace,monospace}
+  .chip b{font-weight:500}
+  .chip button{color:var(--muted);font-size:14px;line-height:1;padding:0 0 0 2px}
+  .chip button:hover{color:var(--danger)}
+
+  .addrow{display:flex;gap:8px;margin-top:10px}
+  .field{flex:1;background:#10151D;border:1px solid #2A3346;border-radius:12px;padding:11px 13px;color:var(--text);font-size:14px;outline:none;min-width:0}
+  .field:focus{border-color:var(--primary)}
+  .field::placeholder{color:var(--muted)}
+
+  pre.events{margin:0;max-height:220px;overflow:auto;background:#10151D;border:1px solid #2A3346;border-radius:12px;
+             padding:10px 12px;font-size:11px;line-height:1.7;color:var(--muted);white-space:pre-wrap;word-break:break-all}
+  .empty{color:var(--muted);font-size:13px;padding:8px 0}
+
+  /* 2FA */
+  .auth{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+  .auth-card{width:100%;max-width:380px;background:var(--surface);border:1px solid var(--stroke);border-radius:24px;padding:30px 24px;text-align:center}
+  .auth-icon{width:56px;height:56px;margin:0 auto 14px;border-radius:50%;background:rgba(76,141,255,.12);
+             display:flex;align-items:center;justify-content:center;color:var(--primary)}
+  .auth-icon svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .auth-card h2{font-size:20px;margin:0 0 6px}
+  .auth-card p{font-size:13px;color:var(--muted);margin:0 0 20px}
+  .authlog{font-size:12px;color:var(--danger);min-height:18px;margin-top:12px}
+  .snackbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));
+            background:rgba(27,34,48,.94);color:var(--muted);font-size:12px;border:1px solid var(--stroke);
+            border-radius:99px;padding:9px 16px;opacity:0;transition:opacity .2s;z-index:20;pointer-events:none;max-width:90%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .snackbar.show{opacity:1}
+  .snackbar.ok{color:var(--success)}
+  .snackbar.err{color:var(--danger)}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+
+<div id="authview" class="auth" hidden>
+  <div class="auth-card">
+    <div class="auth-icon"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
+    <h2>双因素验证</h2>
+    <p>输入认证器中的 6 位动态验证码</p>
+    <input id="codeInput" class="field" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="000000"
+           style="width:100%;text-align:center;font-size:28px;letter-spacing:.4em;font-family:ui-monospace,monospace;padding:16px">
+    <button id="btnVerify" class="btn" style="width:100%;margin-top:14px;padding:13px">验证</button>
+    <div id="authlog" class="authlog"></div>
+  </div>
+</div>
+
+<div id="mainview" hidden>
+  <header class="header">
+    <div class="head-row">
+      <div class="title-block">
+        <h1 class="title">UPnP 控制台</h1>
+        <div id="substatus" class="sub">加载中…</div>
+      </div>
+      <button id="btnRefresh" class="icon-btn" title="刷新">
+        <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/></svg>
+      </button>
+      <button id="btnRestart" class="icon-btn" title="重启 UPnP 服务">
+        <svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M7.2 5.9a7.2 7.2 0 1 0 9.6 0"/></svg>
+      </button>
+    </div>
+    <div class="stats">
+      <div class="stat"><span class="stat-label">映射</span><span id="statMap" class="stat-num">0</span></div>
+      <div class="stat"><span class="stat-label">白名单</span><span id="statWhite" class="stat-num">0</span></div>
+      <div class="stat"><span class="stat-label">守护</span><span id="statDaemon" class="stat-num">—</span></div>
+    </div>
+  </header>
+
+  <main class="content">
+    <section class="panel">
+      <div class="panel-head"><div class="panel-title">当前映射</div></div>
+      <div id="mapList"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><div class="panel-title">白名单（允许申请 UPnP 的设备）</div></div>
+      <div id="whiteList" class="chips"></div>
+      <div class="addrow">
+        <input id="whiteInput" class="field" placeholder="IP 地址">
+        <button id="btnWhiteAdd" class="btn small">添加</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><div class="panel-title">阻止列表</div></div>
+      <div id="blackList" class="chips"></div>
+      <div class="addrow">
+        <input id="blackInput" class="field" placeholder="IP 地址">
+        <button id="btnBlackAdd" class="btn danger small">阻止</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><div class="panel-title">事件日志（最近 30 条）</div></div>
+      <pre id="events" class="events"></pre>
+    </section>
+  </main>
+
+  <div id="log" class="snackbar"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+
+  var logTimer = null;
+  function toast(msg, kind) {
+    var el = $('log');
+    el.textContent = msg;
+    el.className = 'snackbar show' + (kind ? ' ' + kind : '');
+    if (logTimer) clearTimeout(logTimer);
+    logTimer = setTimeout(function () { el.className = 'snackbar'; }, 4000);
+  }
+  function api(qs) {
+    return fetch('cgi-bin/upnp?' + qs, { headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.json(); });
+  }
+  function need2fa(d) {
+    if (d && d.need_2fa) { showAuth(); return true; }
+    return false;
+  }
+
+  function init() {
+    api('action=check2fa').then(function (d) {
+      if (d.ok) showMain(); else showAuth();
+    }).catch(function () { showAuth(); });
+  }
+
+  function showAuth() {
+    $('authview').hidden = false;
+    $('mainview').hidden = true;
+    setTimeout(function () { $('codeInput').focus(); }, 50);
+  }
+
+  function showMain() {
+    $('authview').hidden = true;
+    $('mainview').hidden = false;
+    load();
+  }
+
+  function verify() {
+    var code = $('codeInput').value.trim();
+    if (!/^[0-9]{6}$/.test(code)) { $('authlog').textContent = '请输入 6 位数字'; return; }
+    $('authlog').textContent = '验证中…';
+    $('btnVerify').disabled = true;
+    fetch('cgi-bin/verify2fa?code=' + code)
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        $('btnVerify').disabled = false;
+        if (d.ok) { $('authlog').textContent = ''; showMain(); }
+        else { $('authlog').textContent = d.err || '验证失败'; }
+      })
+      .catch(function () { $('btnVerify').disabled = false; $('authlog').textContent = '请求失败'; });
+  }
+
+  function load() {
+    api('action=list').then(function (d) {
+      if (!d.ok) { need2fa(d); return; }
+      render(d);
+      toast('已更新', 'ok');
+    }).catch(function () { toast('加载失败', 'err'); });
+  }
+
+  function render(d) {
+    $('statMap').textContent = d.mappings.length;
+    $('statWhite').textContent = d.whitelist.length;
+    var da = $('statDaemon');
+    da.textContent = d.daemon ? '正常' : '停止';
+    da.className = 'stat-num ' + (d.daemon ? 'ok' : 'bad');
+    $('substatus').textContent = '守护进程 ' + (d.watcher || '未知');
+
+    // 映射
+    var ml = $('mapList');
+    ml.innerHTML = '';
+    if (!d.mappings.length) {
+      var e = document.createElement('div');
+      e.className = 'empty';
+      e.textContent = '当前没有任何映射';
+      ml.appendChild(e);
+    } else {
+      d.mappings.forEach(function (m) {
+        var row = document.createElement('div');
+        row.className = 'map';
+        var info = document.createElement('div');
+        info.className = 'map-info';
+        var port = document.createElement('div');
+        port.className = 'map-port';
+        port.innerHTML = '<span class="proto">' + m.proto.toUpperCase() + '</span>' + m.port;
+        var dest = document.createElement('div');
+        dest.className = 'map-dest';
+        dest.textContent = '→ ' + m.dest;
+        info.appendChild(port);
+        info.appendChild(dest);
+        var del = document.createElement('button');
+        del.className = 'btn danger small';
+        del.textContent = '删除';
+        del.addEventListener('click', function () {
+          if (!confirm('删除 ' + m.proto + ' ' + m.port + ' 的映射？')) return;
+          api('action=del&n=' + m.n).then(function (r) {
+            toast(r.msg || r.err || '', r.ok ? 'ok' : 'err');
+            load();
+          });
+        });
+        row.appendChild(info);
+        row.appendChild(del);
+        ml.appendChild(row);
+      });
+    }
+
+    // 白名单
+    var wl = $('whiteList');
+    wl.innerHTML = '';
+    d.whitelist.forEach(function (ip) {
+      wl.appendChild(chip(ip, function () {
+        api('action=wl_del&ip=' + encodeURIComponent(ip)).then(function (r) {
+          toast(r.msg || r.err || '', r.ok ? 'ok' : 'err');
+          load();
+        });
+      }));
+    });
+
+    // 阻止列表
+    var bl = $('blackList');
+    bl.innerHTML = '';
+    if (!d.blacklist.length) {
+      var empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = '（空，默认拒绝仍会拦住所有非白名单设备）';
+      bl.appendChild(empty);
+    } else {
+      d.blacklist.forEach(function (ip) {
+        bl.appendChild(chip(ip, function () {
+          api('action=unblock&ip=' + encodeURIComponent(ip)).then(function (r) {
+            toast(r.msg || r.err || '', r.ok ? 'ok' : 'err');
+            load();
+          });
+        }));
+      });
+    }
+
+    // 事件
+    $('events').textContent = (d.events && d.events.length) ? d.events.join('\n') : '暂无事件';
+  }
+
+  function chip(ip, onRemove) {
+    var el = document.createElement('span');
+    el.className = 'chip';
+    var t = document.createElement('b');
+    t.textContent = ip;
+    var x = document.createElement('button');
+    x.textContent = '×';
+    x.title = '移除';
+    x.addEventListener('click', onRemove);
+    el.appendChild(t);
+    el.appendChild(x);
+    return el;
+  }
+
+  $('btnVerify').addEventListener('click', verify);
+  $('codeInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') verify(); });
+  $('btnRefresh').addEventListener('click', load);
+
+  $('btnRestart').addEventListener('click', function () {
+    if (!confirm('重启 miniupnpd？现有映射会被清空，设备会按需重新申请。')) return;
+    api('action=restart').then(function (r) {
+      toast(r.msg || r.err || '', r.ok ? 'ok' : 'err');
+      setTimeout(load, 1500);
+    });
+  });
+
+  $('btnWhiteAdd').addEventListener('click', function () {
+    var ip = $('whiteInput').value.trim();
+    if (!/^([0-9]{1,3}\.){3}[0-9]{1,3}$/.test(ip)) { toast('IP 格式错误', 'err'); return; }
+    api('action=wl_add&ip=' + encodeURIComponent(ip)).then(function (r) {
+      toast(r.msg || r.err || '', r.ok ? 'ok' : 'err');
+      $('whiteInput').value = '';
+      load();
+    });
+  });
+
+  $('btnBlackAdd').addEventListener('click', function () {
+    var ip = $('blackInput').value.trim();
+    if (!/^([0-9]{1,3}\.){3}[0-9]{1,3}$/.test(ip)) { toast('IP 格式错误', 'err'); return; }
+    api('action=block&ip=' + encodeURIComponent(ip)).then(function (r) {
+      toast(r.msg || r.err || '', r.ok ? 'ok' : 'err');
+      $('blackInput').value = '';
+      load();
+    });
+  });
+
+  init();
+})();
+</script>
+</body>
+</html>

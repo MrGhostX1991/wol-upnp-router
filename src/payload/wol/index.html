@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0B0E14">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="唤醒">
+<title>唤醒 · WOL</title>
+<style>
+  :root{
+    --bg:#0B0E14; --surface:#141A24; --surface2:#1B2230; --stroke:#242D3D;
+    --primary:#4C8DFF; --primary-dim:#2C4C86; --on-primary:#08101F;
+    --success:#30D158; --warning:#FFB020; --danger:#FF453A;
+    --text:#E8ECF4; --muted:#8B95A7;
+    --radius:18px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text)}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    min-height:100vh;max-width:720px;margin:0 auto;
+    padding-bottom:calc(72px + env(safe-area-inset-bottom));
+  }
+  button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit}
+  button:active{opacity:.75}
+  input{font-family:inherit}
+
+  /* ===== 头部 ===== */
+  .header{
+    background:linear-gradient(180deg,#1A2942 0%,#101725 55%,var(--bg) 100%);
+    padding:calc(18px + env(safe-area-inset-top)) 20px 16px;
+  }
+  .head-row{display:flex;align-items:center;gap:6px}
+  .title-block{flex:1;min-width:0}
+  .title{font-size:26px;font-weight:700;letter-spacing:.5px;margin:0;line-height:1.2}
+  .sub{font-size:12px;color:var(--muted);margin-top:4px}
+  .icon-btn{
+    width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    color:var(--text);flex:none;
+  }
+  .icon-btn:hover{background:rgba(255,255,255,.06)}
+  .icon-btn svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .stats{display:flex;gap:10px;margin-top:16px}
+  .stat{
+    flex:1;background:var(--surface2);border:1px solid var(--stroke);border-radius:14px;
+    padding:12px 14px;display:flex;flex-direction:column;gap:2px;
+  }
+  .stat-label{font-size:11px;color:var(--muted)}
+  .stat-num{font-size:20px;font-weight:700}
+  .stat-num.ok{color:var(--success)}
+
+  /* ===== 分段控件 ===== */
+  .tabs{display:flex;gap:8px;margin-top:14px;background:rgba(255,255,255,.04);border-radius:12px;padding:4px}
+  .tab{
+    flex:1;padding:9px 0;border-radius:9px;font-size:13px;color:var(--muted);font-weight:600;
+    transition:background .18s,color .18s;
+  }
+  .tab.active{background:var(--surface2);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.35)}
+
+  /* ===== 内容区 ===== */
+  .content{padding:14px 14px 8px}
+  .section-title{font-size:12px;color:var(--muted);letter-spacing:.08em;margin:18px 4px 8px}
+
+  /* ===== 设备卡片 ===== */
+  .card{
+    background:var(--surface);border:1px solid var(--stroke);border-radius:var(--radius);
+    padding:16px;margin-bottom:12px;
+    animation:rise .22s ease both;
+  }
+  @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .card-top{display:flex;align-items:flex-start;gap:10px}
+  .card-id{flex:1;min-width:0}
+  .name{font-size:17px;font-weight:700;line-height:1.35;word-break:break-word}
+  .mac{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;color:var(--muted);letter-spacing:.06em;margin-top:3px;word-break:break-all}
+  .chip{
+    flex:none;font-size:11px;padding:4px 10px;border-radius:99px;background:#232A35;color:var(--muted);
+    white-space:nowrap;margin-top:2px;
+  }
+  .chip.online{background:#12301F;color:var(--success)}
+  .chip.offline{background:#232A35;color:var(--muted)}
+  .chip.waking{background:#33270F;color:var(--warning)}
+  .meta{font-size:12px;color:var(--muted);margin-top:9px;line-height:1.5;word-break:break-word}
+  .meta.online{color:var(--success)}
+  .meta.waking{color:var(--warning)}
+  .card-bottom{display:flex;align-items:center;gap:10px;margin-top:12px}
+  .hist{
+    flex:1;min-width:0;font-size:11px;color:var(--muted);
+    white-space:pre-line;line-height:1.55;
+  }
+  .hist.up{color:#FF9F8F}
+  .hist.down{color:#8BE28F}
+
+  /* ===== 按钮 ===== */
+  .btn{
+    border-radius:99px;font-size:13px;font-weight:600;padding:9px 18px;
+    background:var(--primary);color:var(--on-primary);white-space:nowrap;flex:none;
+    transition:transform .08s ease,background .15s;
+  }
+  .btn:active{transform:scale(.97)}
+  .btn.ghost{background:transparent;border:1px solid var(--primary-dim);color:var(--primary)}
+  .btn.danger{background:transparent;border:1px solid #4a2528;color:var(--danger)}
+  .btn.muted{background:transparent;border:1px solid var(--stroke);color:var(--muted)}
+  .btn.block{width:100%;padding:13px;font-size:14px;border-radius:12px}
+  .btn.small{padding:7px 13px;font-size:12px}
+  .btn[disabled]{opacity:.55}
+  .btn.waking{background:#3A2E1B;color:var(--warning)}
+  .btn.done{background:#123A24;color:var(--success)}
+  .btn.fail{background:#3A1F22;color:var(--danger)}
+
+  /* ===== 管理面板 ===== */
+  .panel{
+    background:var(--surface);border:1px solid var(--stroke);border-radius:var(--radius);
+    padding:16px;margin-bottom:12px;
+  }
+  .panel-title{font-size:12px;color:var(--muted);letter-spacing:.06em;margin-bottom:10px}
+  .field{
+    width:100%;background:#10151D;border:1px solid #2A3346;border-radius:12px;
+    padding:13px;font-size:14px;color:var(--text);outline:none;margin-bottom:10px;
+  }
+  .field::placeholder{color:var(--muted)}
+  .field:focus{border-color:var(--primary)}
+  .row{display:flex;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+  .row:last-child{border-bottom:0}
+  .row-info{flex:1;min-width:0}
+  .row .name{font-size:15px}
+  .empty{color:var(--muted);font-size:13px;text-align:center;padding:22px 0}
+
+  /* ===== 登录 ===== */
+  .auth{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+  .auth-card{
+    width:100%;max-width:380px;background:var(--surface);border:1px solid var(--stroke);
+    border-radius:24px;padding:30px 24px;text-align:center;
+  }
+  .auth-icon{
+    width:56px;height:56px;margin:0 auto 14px;border-radius:50%;
+    background:rgba(76,141,255,.12);display:flex;align-items:center;justify-content:center;color:var(--primary);
+  }
+  .auth-icon svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .auth-card h2{font-size:20px;margin:0 0 6px}
+  .auth-card p{font-size:13px;color:var(--muted);margin:0 0 20px;line-height:1.6}
+  .auth-card button{width:100%;margin-top:14px}
+  .authlog{font-size:12px;color:var(--danger);min-height:18px;margin-top:12px}
+
+  /* ===== 底部状态 ===== */
+  .snackbar{
+    position:fixed;left:50%;transform:translateX(-50%);
+    bottom:calc(18px + env(safe-area-inset-bottom));
+    max-width:min(560px,calc(100% - 32px));
+    background:rgba(27,34,48,.92);color:var(--muted);font-size:12px;
+    border:1px solid var(--stroke);border-radius:99px;padding:9px 16px;
+    backdrop-filter:blur(8px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;
+  }
+  .snackbar.show{opacity:1}
+  .snackbar.ok{color:var(--success)}
+  .snackbar.err{color:var(--danger)}
+
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+
+<!-- ================= 2FA ================= -->
+<div id="authview" class="auth" hidden>
+  <div class="auth-card">
+    <div class="auth-icon">
+      <svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+    </div>
+    <h2>双因素验证</h2>
+    <p>输入认证器中的 6 位动态验证码</p>
+    <input id="codeInput" class="field" maxlength="6" inputmode="numeric" autocomplete="one-time-code"
+           placeholder="000000" style="text-align:center;font-size:28px;letter-spacing:.4em;font-family:ui-monospace,monospace;padding:16px">
+    <button id="btnVerify" class="btn block">验证</button>
+    <div id="authlog" class="authlog"></div>
+  </div>
+</div>
+
+<!-- ================= 主界面 ================= -->
+<div id="mainview" hidden>
+  <header class="header">
+    <div class="head-row">
+      <div class="title-block">
+        <h1 class="title">唤醒</h1>
+        <div id="substatus" class="sub">局域网 Magic Packet</div>
+      </div>
+      <button id="btnRefreshStatus" class="icon-btn" title="刷新" aria-label="刷新">
+        <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/></svg>
+      </button>
+      <button id="btnScanQuick" class="icon-btn" title="扫描" aria-label="扫描">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5" opacity=".55"/><path d="M12 12l6.4-6.4"/><circle cx="15.6" cy="8.4" r="1.1" fill="currentColor" stroke="none"/></svg>
+      </button>
+    </div>
+    <div class="stats">
+      <div class="stat"><span class="stat-label">设备</span><span id="statTotal" class="stat-num">0</span></div>
+      <div class="stat"><span class="stat-label">在线</span><span id="statOnline" class="stat-num ok">0</span></div>
+    </div>
+    <div class="tabs">
+      <button id="btnWakeView" class="tab active">唤醒</button>
+      <button id="btnManageView" class="tab">管理</button>
+    </div>
+  </header>
+
+  <main class="content">
+    <section id="wakeview"></section>
+
+    <section id="manage" hidden>
+      <div class="panel">
+        <div class="panel-title">手动添加</div>
+        <input id="addName" class="field" placeholder="设备名称，例如 客厅电脑">
+        <input id="addMac" class="field" placeholder="MAC 地址，例如 AA:BB:CC:DD:EE:FF">
+        <button id="btnAdd" class="btn block">添加设备</button>
+      </div>
+
+      <div class="panel">
+        <button id="btnScan" class="btn ghost block">扫描局域网设备</button>
+        <div id="scanresult"></div>
+      </div>
+
+      <div class="section-title">已管理设备</div>
+      <div id="managelist"></div>
+    </section>
+  </main>
+
+  <div id="log" class="snackbar">就绪</div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var DEVICES = [];
+  var SCAN_RESULT = [];
+  var STATUS = {};   // MAC -> {online, ip, last_online, prev_online}
+  var WAKING = {};   // MAC -> {start, timer}
+  var HISTORY = {};  // MAC -> [cost...]
+  var TIMES = {};    // MAC -> [timestamp...]（与 HISTORY 对齐）
+
+  var $ = function (id) { return document.getElementById(id); };
+  var norm = function (m) { return (m || '').toUpperCase(); };
+
+  var logTimer = null;
+  function log(msg, kind) {
+    var el = $('log');
+    el.textContent = msg;
+    el.className = 'snackbar show' + (kind ? ' ' + kind : '');
+    if (logTimer) clearTimeout(logTimer);
+    logTimer = setTimeout(function () { el.className = 'snackbar'; }, 5000);
+  }
+  function authLog(msg) { $('authlog').textContent = msg || ''; }
+
+  // ================= 启动与 2FA =================
+  function init() {
+    fetch('cgi-bin/check2fa')
+      .then(function (r) { return r.json(); })
+      .then(function (d) { d.ok ? showMain() : showAuth(); })
+      .catch(function () { showAuth(); });
+  }
+
+  function showAuth() {
+    $('authview').hidden = false;
+    $('mainview').hidden = true;
+    setTimeout(function () { $('codeInput').focus(); }, 50);
+  }
+
+  function showMain() {
+    $('authview').hidden = true;
+    $('mainview').hidden = false;
+    loadDevices();
+  }
+
+  function verify2FA() {
+    var code = $('codeInput').value.trim();
+    if (!/^[0-9]{6}$/.test(code)) { authLog('请输入 6 位数字验证码'); return; }
+    authLog('验证中…');
+    $('btnVerify').disabled = true;
+    fetch('cgi-bin/verify2fa?code=' + code)
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        $('btnVerify').disabled = false;
+        if (d.ok) {
+          authLog('');
+          showMain();
+        } else {
+          authLog(d.err || '验证失败');
+          $('codeInput').select();
+        }
+      })
+      .catch(function () {
+        $('btnVerify').disabled = false;
+        authLog('请求失败，请检查网络');
+      });
+  }
+
+  // ================= 设备与状态 =================
+  function loadDevices() {
+    log('正在同步…');
+    fetch('cgi-bin/devices')
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.ok) { need2fa(d); return; }
+        DEVICES = d.devices || [];
+        renderWake();
+        renderManage();
+        updateStats();
+        log('已同步 ' + DEVICES.length + ' 台设备', 'ok');
+        refreshAllStatus();
+        refreshAllHistory();
+      })
+      .catch(function () { log('加载设备失败', 'err'); });
+  }
+
+  function need2fa(d) {
+    if (d && d.need_2fa) { showAuth(); }
+    else { log(d && d.err ? d.err : '操作失败', 'err'); }
+  }
+
+  function checkStatus(mac) {
+    return fetch('cgi-bin/status?mac=' + encodeURIComponent(mac))
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.ok) STATUS[norm(mac)] = d;
+        return d;
+      })
+      .catch(function () { return { ok: false }; });
+  }
+
+  function refreshAllStatus() {
+    var jobs = DEVICES.map(function (d) { return checkStatus(d.mac); });
+    return Promise.all(jobs).then(function () {
+      DEVICES.forEach(function (d) { updateCard(d.mac); });
+      updateStats();
+    });
+  }
+
+  function refreshAllHistory() {
+    var jobs = DEVICES.map(function (d) {
+      return fetch('cgi-bin/wakelog?mac=' + encodeURIComponent(d.mac))
+        .then(function (r) { return r.json(); })
+        .then(function (x) {
+          if (x.ok) {
+            HISTORY[norm(d.mac)] = x.history || [];
+            TIMES[norm(d.mac)] = x.times || [];
+          }
+        })
+        .catch(function () {});
+    });
+    return Promise.all(jobs).then(function () {
+      DEVICES.forEach(function (d) { updateCard(d.mac); });
+    });
+  }
+
+  function recordHistory(mac, cost) {
+    return fetch('cgi-bin/wakelog?mac=' + encodeURIComponent(mac) + '&cost=' + cost)
+      .then(function (r) { return r.json(); })
+      .then(function (x) {
+        if (x.ok) {
+          HISTORY[norm(mac)] = x.history || [];
+          TIMES[norm(mac)] = x.times || [];
+        }
+      })
+      .catch(function () {});
+  }
+
+  function fmtOnline(ts) {
+    ts = Number(ts) || 0;
+    if (!ts) return '—';
+    var d = new Date(ts * 1000);
+    if (isNaN(d.getTime())) return '—';
+    function p(n) { return n < 10 ? '0' + n : '' + n; }
+    return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function updateStats() {
+    $('statTotal').textContent = DEVICES.length;
+    var online = 0;
+    DEVICES.forEach(function (d) { if (STATUS[norm(d.mac)] && STATUS[norm(d.mac)].online) online++; });
+    $('statOnline').textContent = online;
+  }
+
+  function fmtStamp(ts) {
+    ts = Number(ts) || 0;
+    if (!ts) return '';
+    var d = new Date(ts * 1000);
+    if (isNaN(d.getTime())) return '';
+    function p(n) { return n < 10 ? '0' + n : '' + n; }
+    var s = p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    if (d.getFullYear() !== new Date().getFullYear()) s = d.getFullYear() + '-' + s;
+    return s;
+  }
+
+  function historyLines(mac) {
+    var k = norm(mac);
+    var h = HISTORY[k] || [];
+    var t = TIMES[k] || [];
+    if (!h.length) return '';
+    var lines = ['上次唤醒 ' + h[0] + ' 秒' + (t[0] ? ' · ' + fmtStamp(t[0]) : '')];
+    if (h.length > 1) {
+      lines.push('上上次 ' + h[1] + ' 秒' + (t[1] ? ' · ' + fmtStamp(t[1]) : ''));
+    }
+    return lines.join('\n');
+  }
+
+  function updateCard(mac) {
+    var k = norm(mac);
+    var chip = $('st_' + k);
+    var meta = $('online_' + k);
+    var hist = $('hist_' + k);
+    if (!chip) return;
+
+    var waking = !!WAKING[k];
+    var s = STATUS[k];
+
+    if (waking) {
+      chip.className = 'chip waking';
+      chip.textContent = '唤醒中';
+      meta.className = 'meta waking';
+      meta.textContent = '已发送唤醒包 · ' + ((Date.now() - WAKING[k].start) / 1000 | 0) + ' 秒';
+    } else if (s && s.online) {
+      chip.className = 'chip online';
+      chip.textContent = '在线';
+      meta.className = 'meta online';
+      meta.textContent = '已开机' + (s.ip ? ' · ' + s.ip : '');
+    } else if (s) {
+      chip.className = 'chip offline';
+      chip.textContent = '离线';
+      meta.className = 'meta';
+      meta.textContent = '最近在线 ' + fmtOnline(s.last_online);
+    } else {
+      chip.className = 'chip';
+      chip.textContent = '检测中';
+      meta.className = 'meta';
+      meta.textContent = '上次在线：检测中…';
+    }
+
+    if (hist) {
+      var h = HISTORY[k] || [];
+      var ht = historyLines(mac);
+      hist.textContent = ht;
+      hist.hidden = !ht;
+      hist.className = 'hist' + (h.length > 1 ? (h[0] > h[1] ? ' up' : (h[0] < h[1] ? ' down' : '')) : '');
+    }
+  }
+
+  // ================= 唤醒流程 =================
+  function wakeFlow(mac, btn) {
+    var k = norm(mac);
+    if (WAKING[k]) { log('该设备正在唤醒中'); return; }
+
+    btn.disabled = true;
+    btn.className = 'btn muted';
+    btn.textContent = '检测中';
+
+    checkStatus(mac).then(function (s) {
+      if (s.online) {
+        btn.className = 'btn done';
+        btn.textContent = '已在线';
+        log('已在线，无需唤醒', 'ok');
+        updateCard(mac);
+        setTimeout(function () { btn.disabled = false; btn.className = 'btn'; btn.textContent = '唤醒'; }, 1800);
+        return;
+      }
+      fetch('cgi-bin/wol?mac=' + encodeURIComponent(mac))
+        .then(function (r) { return r.json(); })
+        .then(function (w) {
+          if (!w.ok) {
+            btn.className = 'btn fail';
+            btn.textContent = '发送失败';
+            log(w.err || '唤醒包发送失败', 'err');
+            setTimeout(function () { btn.disabled = false; btn.className = 'btn'; btn.textContent = '唤醒'; }, 2200);
+            return;
+          }
+          var start = Date.now();
+          var timer = setInterval(function () {
+            if (!WAKING[k]) { clearInterval(timer); return; }
+            btn.className = 'btn waking';
+            btn.textContent = '唤醒中 ' + ((Date.now() - start) / 1000).toFixed(0) + 's';
+          }, 500);
+          WAKING[k] = { start: start, timer: timer };
+          updateCard(mac);
+          log('已发送唤醒包，等待开机…');
+          pollWake(mac, btn, start);
+        })
+        .catch(function () {
+          btn.className = 'btn fail';
+          btn.textContent = '请求失败';
+          setTimeout(function () { btn.disabled = false; btn.className = 'btn'; btn.textContent = '唤醒'; }, 2200);
+        });
+    });
+  }
+
+  function pollWake(mac, btn, start) {
+    var k = norm(mac);
+    if (Date.now() - start > 90000) {
+      var st = WAKING[k];
+      if (st) clearInterval(st.timer);
+      delete WAKING[k];
+      btn.className = 'btn fail';
+      btn.textContent = '唤醒超时';
+      log('唤醒超时（90 秒），请检查设备 WOL 设置', 'err');
+      updateCard(mac);
+      setTimeout(function () { btn.disabled = false; btn.className = 'btn'; btn.textContent = '唤醒'; }, 2600);
+      return;
+    }
+    checkStatus(mac).then(function (s) {
+      if (s.online) {
+        var cost = Math.round((Date.now() - start) / 1000);
+        var st2 = WAKING[k];
+        if (st2) clearInterval(st2.timer);
+        delete WAKING[k];
+        btn.className = 'btn done';
+        btn.textContent = '已开机 ' + cost + 's';
+        log('唤醒成功，耗时 ' + cost + ' 秒', 'ok');
+        recordHistory(mac, cost).then(function () { updateCard(mac); });
+        updateCard(mac);
+        setTimeout(function () { btn.disabled = false; btn.className = 'btn'; btn.textContent = '唤醒'; }, 2600);
+        return;
+      }
+      setTimeout(function () { pollWake(mac, btn, start); }, 2000);
+    });
+  }
+
+  // ================= 渲染 =================
+  function renderWake() {
+    var box = $('wakeview');
+    box.innerHTML = '';
+    if (!DEVICES.length) {
+      var e = document.createElement('div');
+      e.className = 'empty';
+      e.textContent = '还没有设备，去「管理」里添加';
+      box.appendChild(e);
+      return;
+    }
+    DEVICES.forEach(function (d, i) {
+      var k = norm(d.mac);
+      var card = document.createElement('article');
+      card.className = 'card';
+      card.style.animationDelay = (i * 30) + 'ms';
+
+      var top = document.createElement('div');
+      top.className = 'card-top';
+      var idBox = document.createElement('div');
+      idBox.className = 'card-id';
+      var name = document.createElement('div');
+      name.className = 'name';
+      name.textContent = d.name;
+      var mac = document.createElement('div');
+      mac.className = 'mac';
+      mac.textContent = d.mac;
+      idBox.appendChild(name);
+      idBox.appendChild(mac);
+
+      var chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.id = 'st_' + k;
+      chip.textContent = '检测中';
+
+      top.appendChild(idBox);
+      top.appendChild(chip);
+
+      var meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.id = 'online_' + k;
+      meta.textContent = '上次在线：检测中…';
+
+      var bottom = document.createElement('div');
+      bottom.className = 'card-bottom';
+      var hist = document.createElement('span');
+      hist.className = 'hist';
+      hist.id = 'hist_' + k;
+      hist.hidden = true;
+
+      var btn = document.createElement('button');
+      btn.className = 'btn';
+      btn.textContent = '唤醒';
+      btn.addEventListener('click', function () { wakeFlow(d.mac, btn); });
+
+      bottom.appendChild(hist);
+      bottom.appendChild(btn);
+
+      card.appendChild(top);
+      card.appendChild(meta);
+      card.appendChild(bottom);
+      box.appendChild(card);
+    });
+  }
+
+  function renderManage() {
+    var box = $('managelist');
+    box.innerHTML = '';
+    if (!DEVICES.length) {
+      var e = document.createElement('div');
+      e.className = 'empty';
+      e.textContent = '暂无设备';
+      box.appendChild(e);
+      return;
+    }
+    var panel = document.createElement('div');
+    panel.className = 'panel';
+    DEVICES.forEach(function (d) {
+      var row = document.createElement('div');
+      row.className = 'row';
+
+      var info = document.createElement('div');
+      info.className = 'row-info';
+      var name = document.createElement('div');
+      name.className = 'name';
+      name.textContent = d.name;
+      var mac = document.createElement('div');
+      mac.className = 'mac';
+      mac.textContent = d.mac;
+      info.appendChild(name);
+      info.appendChild(mac);
+
+      var edit = document.createElement('button');
+      edit.className = 'btn ghost small';
+      edit.textContent = '编辑';
+      edit.addEventListener('click', function () {
+        var nn = prompt('设备名称：', d.name);
+        if (nn === null) return;
+        nn = nn.trim();
+        if (!nn) { log('名称不能为空', 'err'); return; }
+        var nm = prompt('MAC 地址：', d.mac);
+        if (nm === null) return;
+        nm = nm.trim();
+        if (!/^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(nm)) { log('MAC 格式错误', 'err'); return; }
+        api('upd&idx=' + d.idx + '&name=' + encodeURIComponent(nn) + '&mac=' + encodeURIComponent(nm));
+      });
+
+      var del = document.createElement('button');
+      del.className = 'btn danger small';
+      del.textContent = '删除';
+      del.addEventListener('click', function () {
+        if (!confirm('确定删除「' + d.name + '」？')) return;
+        api('del&idx=' + d.idx);
+      });
+
+      row.appendChild(info);
+      row.appendChild(edit);
+      row.appendChild(del);
+      panel.appendChild(row);
+    });
+    box.appendChild(panel);
+  }
+
+  function renderScan() {
+    var box = $('scanresult');
+    box.innerHTML = '';
+    if (!SCAN_RESULT.length) {
+      var e = document.createElement('div');
+      e.className = 'empty';
+      e.textContent = '未扫描到设备';
+      box.appendChild(e);
+      return;
+    }
+    var managed = {};
+    DEVICES.forEach(function (d) { managed[norm(d.mac)] = true; });
+
+    var list = SCAN_RESULT.filter(function (s) { return s.online; });
+    var title = document.createElement('div');
+    title.className = 'section-title';
+    title.textContent = '扫描到 ' + list.length + ' 台在线设备';
+    box.appendChild(title);
+
+    var panel = document.createElement('div');
+    panel.className = 'panel';
+    list.forEach(function (s) {
+      var row = document.createElement('div');
+      row.className = 'row';
+
+      var info = document.createElement('div');
+      info.className = 'row-info';
+      var name = document.createElement('div');
+      name.className = 'name';
+      name.textContent = s.ip + (s.name && s.name !== s.ip ? '  ' + s.name : '');
+      var mac = document.createElement('div');
+      mac.className = 'mac';
+      mac.textContent = s.mac;
+      info.appendChild(name);
+      info.appendChild(mac);
+
+      var isManaged = managed[norm(s.mac)];
+      var btn = document.createElement('button');
+      btn.className = 'btn small' + (isManaged ? ' muted' : '');
+      btn.textContent = isManaged ? '已添加' : '添加';
+      btn.disabled = isManaged;
+      if (!isManaged) {
+        btn.addEventListener('click', function () {
+          var nm = (s.name && s.name !== s.ip) ? s.name : ('设备 ' + s.ip.split('.').pop());
+          api('add&name=' + encodeURIComponent(nm) + '&mac=' + encodeURIComponent(s.mac));
+        });
+      }
+
+      row.appendChild(info);
+      row.appendChild(btn);
+      panel.appendChild(row);
+    });
+    box.appendChild(panel);
+  }
+
+  function scanNetwork() {
+    var btn = $('btnScan');
+    btn.disabled = true;
+    btn.textContent = '扫描中…';
+    log('正在扫描局域网…');
+    fetch('cgi-bin/scan')
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        btn.disabled = false;
+        btn.textContent = '扫描局域网设备';
+        if (!d.ok) { need2fa(d); return; }
+        SCAN_RESULT = d.devices || [];
+        renderScan();
+        log('扫描完成，在线 ' + SCAN_RESULT.length + ' 台', 'ok');
+      })
+      .catch(function () {
+        btn.disabled = false;
+        btn.textContent = '扫描局域网设备';
+        log('扫描请求失败', 'err');
+      });
+  }
+
+  function api(qs) {
+    fetch('cgi-bin/devices?' + qs)
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.ok) { need2fa(d); return; }
+        DEVICES = d.devices || [];
+        renderWake();
+        renderManage();
+        renderScan();
+        updateStats();
+        log('操作成功', 'ok');
+        refreshAllStatus();
+        refreshAllHistory();
+      })
+      .catch(function () { log('请求失败', 'err'); });
+  }
+
+  // ================= 交互 =================
+  function showWakeView() {
+    $('wakeview').hidden = false;
+    $('manage').hidden = true;
+    $('btnWakeView').classList.add('active');
+    $('btnManageView').classList.remove('active');
+  }
+
+  function showManageView() {
+    $('wakeview').hidden = true;
+    $('manage').hidden = false;
+    $('btnManageView').classList.add('active');
+    $('btnWakeView').classList.remove('active');
+  }
+
+  $('btnWakeView').addEventListener('click', showWakeView);
+  $('btnManageView').addEventListener('click', showManageView);
+
+  $('btnRefreshStatus').addEventListener('click', function () {
+    log('正在刷新…');
+    Promise.all([refreshAllStatus(), refreshAllHistory()]).then(function () {
+      log('已更新 ' + DEVICES.length + ' 台设备', 'ok');
+    });
+  });
+
+  $('btnScanQuick').addEventListener('click', function () {
+    showManageView();
+    scanNetwork();
+  });
+
+  $('btnScan').addEventListener('click', scanNetwork);
+
+  $('btnAdd').addEventListener('click', function () {
+    var n = $('addName').value.trim();
+    var m = $('addMac').value.trim();
+    if (!n || !m) { log('请填写名称和 MAC', 'err'); return; }
+    if (!/^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(m)) { log('MAC 格式错误', 'err'); return; }
+    api('add&name=' + encodeURIComponent(n) + '&mac=' + encodeURIComponent(m));
+    $('addName').value = '';
+    $('addMac').value = '';
+  });
+
+  $('btnVerify').addEventListener('click', verify2FA);
+  $('codeInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') verify2FA();
+  });
+
+  init();
+})();
+</script>
+</body>
+</html>

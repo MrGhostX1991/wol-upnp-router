@@ -1,0 +1,170 @@
+#!/bin/sh
+# /data/upnp_ctl - 小米路由器 UPnP 管理工具
+# 功能: 查看/释放映射、设备黑白名单、重启 upnpd
+
+CONF=/etc/config/upnpd
+ACL_DIR=__BASE__/upnp/acl
+BLACKLIST=$ACL_DIR/blacklist
+WHITELIST=$ACL_DIR/whitelist
+
+mkdir -p "$ACL_DIR"
+touch "$BLACKLIST" "$WHITELIST"
+
+usage() {
+    cat <<EOF
+用法: /data/upnp_ctl <命令> [参数]
+
+命令:
+  list                列出当前 UPnP 映射
+  del <编号>          删除指定编号的映射
+  clear               清空所有映射（重启 upnpd）
+  block <IP>          拉黑设备（禁止申请 UPnP 映射）
+  unblock <IP>        解除拉黑
+  whitelist <IP...>   设置白名单（只允许这些设备申请）
+  whitelist off       关闭白名单（恢复允许所有）
+  show                查看当前黑白名单 + 映射统计
+  restart             重启 miniupnpd
+  help                显示帮助
+EOF
+}
+
+list_mappings() {
+    echo "编号  协议  外部端口  →  内网地址"
+    echo "------------------------------------------------"
+    iptables -t nat -L MINIUPNPD -n --line-numbers 2>/dev/null | awk '
+    /^[0-9]+/ {
+        num=$1; proto=$3; ext=""; dst="";
+        for(i=1;i<=NF;i++){
+            if($i ~ /^dpt:/) ext=$i;
+            if($i ~ /^to:/) dst=$i;
+        }
+        gsub("dpt:","",ext); gsub("to:","",dst);
+        printf " %-4s %-5s %-9s → %s\n", num, proto, ext, dst
+    }'
+    echo "------------------------------------------------"
+    total=$(iptables -t nat -L MINIUPNPD -n 2>/dev/null | grep -c DNAT)
+    echo "共 $total 条映射"
+}
+
+del_mapping() {
+    [ -z "$1" ] && { echo "用法: /data/upnp_ctl del <编号>"; exit 1; }
+    if iptables -t nat -D MINIUPNPD "$1" 2>/dev/null; then
+        echo "✅ 已删除第 $1 条映射"
+        echo "（注意: 客户端程序可能重新申请该端口）"
+    else
+        echo "❌ 删除失败: 编号 $1 不存在"
+        exit 1
+    fi
+}
+
+clear_mappings() {
+    /etc/init.d/miniupnpd restart >/dev/null 2>&1
+    echo "✅ 已重启 miniupnpd，所有映射已清空"
+    echo "（客户端程序会按需重新申请）"
+}
+
+regenerate_acl() {
+    TMP=/tmp/upnpd_conf_tmp
+    sed '/^config perm_rule/,$d' "$CONF" > "$TMP"
+    echo "" >> "$TMP"
+
+    while IFS= read -r ip; do
+        [ -z "$ip" ] && continue
+        printf "config perm_rule\n\toption action 'deny'\n\toption ext_ports '0-65535'\n\toption int_addr '%s/32'\n\toption int_ports '0-65535'\n\toption comment 'Blocked: %s'\n\n" "$ip" "$ip" >> "$TMP"
+    done < "$BLACKLIST"
+
+    if [ -s "$WHITELIST" ]; then
+        while IFS= read -r ip; do
+            [ -z "$ip" ] && continue
+            printf "config perm_rule\n\toption action 'allow'\n\toption ext_ports '1024-65535'\n\toption int_addr '%s/32'\n\toption int_ports '1-65535'\n\toption comment 'Allowed: %s'\n\n" "$ip" "$ip" >> "$TMP"
+        done < "$WHITELIST"
+        printf "config perm_rule\n\toption action 'deny'\n\toption ext_ports '0-65535'\n\toption int_addr '0.0.0.0/0'\n\toption int_ports '0-65535'\n\toption comment 'Default deny (whitelist mode)'\n\n" >> "$TMP"
+    else
+        printf "config perm_rule\n\toption action 'allow'\n\toption ext_ports '1024-65535'\n\toption int_addr '0.0.0.0/0'\n\toption int_ports '1-65535'\n\toption comment 'Allow high ports'\n\n" >> "$TMP"
+        printf "config perm_rule\n\toption action 'deny'\n\toption ext_ports '0-65535'\n\toption int_addr '0.0.0.0/0'\n\toption int_ports '0-65535'\n\toption comment 'Default deny'\n\n" >> "$TMP"
+    fi
+
+    cp "$TMP" "$CONF"
+    rm -f "$TMP"
+}
+
+block_ip() {
+    [ -z "$1" ] && { echo "用法: /data/upnp_ctl block <IP>"; exit 1; }
+    case "$1" in *[!0-9./]*) echo "❌ IP 格式错误: $1"; exit 1;; esac
+    grep -qx "$1" "$BLACKLIST" || echo "$1" >> "$BLACKLIST"
+    regenerate_acl
+    /etc/init.d/miniupnpd restart >/dev/null 2>&1
+    echo "✅ 已拉黑 $1（该设备无法申请 UPnP 映射）"
+}
+
+unblock_ip() {
+    [ -z "$1" ] && { echo "用法: /data/upnp_ctl unblock <IP>"; exit 1; }
+    grep -vx "$1" "$BLACKLIST" > "$BLACKLIST.tmp" 2>/dev/null
+    mv "$BLACKLIST.tmp" "$BLACKLIST"
+    regenerate_acl
+    /etc/init.d/miniupnpd restart >/dev/null 2>&1
+    echo "✅ 已解除拉黑 $1"
+}
+
+set_whitelist() {
+    if [ "$1" = "off" ]; then
+        : > "$WHITELIST"
+        regenerate_acl
+        /etc/init.d/miniupnpd restart >/dev/null 2>&1
+        echo "✅ 已关闭白名单模式（恢复允许所有设备）"
+        return
+    fi
+    [ -z "$1" ] && { echo "用法: /data/upnp_ctl whitelist <IP> [IP...] 或 whitelist off"; exit 1; }
+    : > "$WHITELIST"
+    for ip in "$@"; do
+        case "$ip" in *[!0-9./]*) echo "❌ IP 格式错误: $ip"; exit 1;; esac
+        echo "$ip" >> "$WHITELIST"
+    done
+    regenerate_acl
+    /etc/init.d/miniupnpd restart >/dev/null 2>&1
+    echo "✅ 已设置白名单（只有这些设备能申请映射）:"
+    sed 's/^/   /' "$WHITELIST"
+}
+
+show_acl() {
+    echo "=== 黑名单（禁止申请映射） ==="
+    if [ -s "$BLACKLIST" ]; then sed 's/^/  /' "$BLACKLIST"; else echo "  (空)"; fi
+    echo ""
+    echo "=== 白名单（白名单模式） ==="
+    if [ -s "$WHITELIST" ]; then sed 's/^/  /' "$WHITELIST"; else echo "  (未启用，允许所有设备)"; fi
+    echo ""
+    echo "=== 当前 perm_rule 配置 ==="
+    uci show upnpd 2>/dev/null | grep perm_rule | sed 's/upnpd\.@perm_rule/  rule/'
+    echo ""
+    echo "=== 映射统计 ==="
+    total=$(iptables -t nat -L MINIUPNPD -n 2>/dev/null | grep -c DNAT)
+    echo "  当前 $total 条映射"
+    echo ""
+    echo "=== miniupnpd 状态 ==="
+    if pidof miniupnpd >/dev/null 2>&1; then echo "  ✅ 运行中"; else echo "  ❌ 未运行"; fi
+}
+
+restart_upnpd() {
+    /etc/init.d/miniupnpd restart >/dev/null 2>&1
+    sleep 1
+    if pidof miniupnpd >/dev/null 2>&1; then
+        echo "✅ miniupnpd 已重启"
+    else
+        echo "❌ miniupnpd 重启失败"
+        exit 1
+    fi
+}
+
+case "$1" in
+    list) list_mappings;;
+    del) shift; del_mapping "$1";;
+    clear) clear_mappings;;
+    block) shift; block_ip "$1";;
+    unblock) shift; unblock_ip "$1";;
+    whitelist) shift; set_whitelist "$@";;
+    show) show_acl;;
+    restart) restart_upnpd;;
+    help|--help|-h|"") usage;;
+    *) echo "未知命令: $1"; usage; exit 1;;
+esac
+

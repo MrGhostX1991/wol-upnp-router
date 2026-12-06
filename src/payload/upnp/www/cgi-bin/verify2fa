@@ -1,0 +1,37 @@
+#!/bin/sh
+# /cgi-bin/verify2fa?code=123456 - 复用 WOL 的 2FA 密钥与会话
+QS="$QUERY_STRING"
+CODE=$(echo "$QS" | sed 's/.*code=//;s/&.*//')
+SECRET=$(cat __BASE__/wol/2fa_secret 2>/dev/null)
+TOTP=__BASE__/wol/totp.lua
+SESS=/tmp/.wol_2fa_sessions
+
+json() { echo "Content-Type: application/json; charset=utf-8"; echo "Cache-Control: no-cache"; echo ""; echo "$1"; }
+
+[ -z "$SECRET" ] && { json '{"ok":false,"err":"2FA 未初始化"}'; exit 0; }
+echo "$CODE" | grep -qE '^[0-9]{6}$' || { json '{"ok":false,"err":"验证码格式错误"}'; exit 0; }
+
+NOW=$(date +%s)
+OK=0
+for OFFSET in -30 0 30; do
+    T=$((NOW + OFFSET))
+    EXPECTED=$(lua "$TOTP" "$SECRET" "$T" 2>/dev/null)
+    [ "$EXPECTED" = "$CODE" ] && { OK=1; break; }
+done
+
+if [ $OK -ne 1 ]; then
+    json '{"ok":false,"err":"验证码错误"}'
+    exit 0
+fi
+
+TOKEN=$(head -c 16 /dev/urandom | md5sum | cut -d' ' -f1)
+EXP=$((NOW + 7200))
+[ -f "$SESS" ] || : > "$SESS"
+awk -F'|' -v now="$NOW" '$2 > now' "$SESS" > "$SESS.tmp" 2>/dev/null && mv "$SESS.tmp" "$SESS"
+echo "$TOKEN|$EXP" >> "$SESS"
+
+echo "Content-Type: application/json; charset=utf-8"
+echo "Cache-Control: no-cache"
+echo "Set-Cookie: wol_2fa=$TOKEN; Path=/; Max-Age=7200; HttpOnly"
+echo ""
+echo '{"ok":true}'
