@@ -87,30 +87,54 @@ AI 会先确认机型、ROOT 状态、U 盘，然后一次只给一步命令，�
 
 ---
 
-## 快速开始
+## 快速开始（U 盘放文件，路由器本地安装）
 
-0. 从 **Releases** 页面下载 `wol_install.sh`（单文件安装包），同时可下载 `WOL-2.0.apk`
-1. 把 `wol_install.sh` 复制到 U 盘根目录（或任意位置）
-2. SSH 登录路由器
-3. 执行：
+> GitHub 下载需要梯子。正确做法：**电脑浏览器（开梯子）下载文件 → 推到路由器 U 盘 → 路由器上本地安装**，全程不用在路由器上翻墙。
+
+### 1. 先 ROOT
+
+按 [AI-GUIDE.md](AI-GUIDE.md) 的「阶段 A」：后台装 Docker → 特权容器挂载宿主 → `passwd root` + 打开 `RootPasswordAuth` → 重启后依然是 root（`/data/etc` 持久化）。
+
+### 2. U 盘插路由器，查挂载点
 
 ```sh
-sh /mnt/usb-xxxx/wol_install.sh
+ls -d /mnt/usb-*
 ```
 
-按提示：
+例如 `/mnt/usb-77bb0949`。
 
-```
-请先把 U 盘插到路由器上 → 回车
-自动扫描 → 显示挂载点和容量 → y 确认
-输入网页用户名 / 密码（两次）
-可选：群晖 Chat webhook
-可选：访客 WiFi 开放时段（默认 07:00-22:00）
-可选：UPnP 白名单 IP（回车 = 全部拒绝）
-确认摘要 → y
+### 3. 电脑把文件推进 U 盘
+
+Windows 下一条命令（自动探测挂载点）：
+
+```powershell
+.\tools\push-to-usb.ps1 -RouterIp 192.168.31.1 -Password '<root密码>'
 ```
 
-完成后会打印：
+或手动：
+
+```powershell
+pscp -pw <root密码> wol_install.sh root@192.168.31.1:/mnt/usb-77bb0949/
+```
+
+### 4. 路由器上本地安装
+
+```sh
+sh /mnt/usb-77bb0949/wol_install.sh
+```
+
+安装器会询问：
+
+```
+装到 U 盘？[Y/n]              → 回车
+网页用户名 / 密码             → 自己定（不能含冒号，两次）
+群晖 Chat webhook             → 没有就回车
+访客 WiFi 时段                → 默认 07:00-22:00，回车
+UPnP 白名单 IP                → 需要开端口的设备，回车=全部拒绝
+确认安装？[y/N]               → y
+```
+
+装完打印：
 
 ```
 WOL 页面 : http://<路由器IP>:8081/
@@ -118,8 +142,7 @@ UPnP 页面: http://<路由器IP>:8083/
 2FA 密钥 : XXXXXXXXXXXXXXXX
 ```
 
-把 2FA 密钥加到验证器（Google Authenticator / Microsoft Authenticator 等）即可。
-
+把 2FA 密钥加到验证器（Google Authenticator / Microsoft Authenticator）并保存。
 ### 演练模式
 
 不写 U 盘、不动服务，只把文件渲染到 `/tmp/wol_install_test`：
